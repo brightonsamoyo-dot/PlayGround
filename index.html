@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Skyridge Frontier</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #101722; font-family: Inter, system-ui, sans-serif; }
+    canvas { display:block; width:100%; height:100%; touch-action:none; }
+    #hud { position:fixed; inset:0; pointer-events:none; color:#fff; text-shadow:0 2px 6px #000b; }
+    #topbar { position:absolute; top:18px; left:22px; right:22px; display:flex; justify-content:space-between; align-items:flex-start; }
+    .brand { display:flex; align-items:center; gap:10px; }
+    .sigil { width:38px; height:38px; border:2px solid #ffd78a; transform:rotate(45deg); background:#173b43bb; box-shadow:0 0 20px #55d7cb33; }
+    .sigil::after { content:""; display:block; width:14px; height:14px; margin:10px; border:2px solid #ffd78a; }
+    .brand strong { display:block; font-family:Georgia, serif; font-size:16px; letter-spacing:3px; }
+    .brand span { display:block; color:#aebec2; font-size:10px; letter-spacing:4px; margin-top:3px; }
+    #stats { display:flex; gap:8px; }
+    .pill { min-width:92px; height:38px; border:1px solid #ffffff26; background:#10202aca; backdrop-filter:blur(8px); padding:7px 10px; border-radius:4px; }
+    .pill label { display:block; color:#96a7ab; font-size:8px; letter-spacing:2px; }
+    .bar { height:5px; margin-top:5px; background:#ffffff18; overflow:hidden; }
+    .bar i { display:block; height:100%; transition:width .2s; }
+    #health i { background:#64e6ae; } #stamina i { background:#efbd62; }
+    #quest { position:absolute; left:22px; top:95px; width:240px; border-left:2px solid #d6b568; padding:8px 12px; background:linear-gradient(90deg,#07101899,transparent); }
+    #quest small { color:#d6b568; letter-spacing:2px; }
+    #quest h3 { margin:4px 0 2px; font-size:14px; }
+    #quest p { margin:0; color:#bcc9c9; font-size:11px; }
+    #compass { position:absolute; top:18px; left:50%; transform:translateX(-50%); width:260px; height:38px; text-align:center; overflow:hidden; }
+    #compass .track { position:absolute; top:19px; left:0; width:100%; border-top:1px solid #ffffff55; }
+    #compass .ticks { font-family:monospace; font-size:9px; letter-spacing:13px; color:#cbd4d2; white-space:nowrap; }
+    #compass .needle { position:absolute; top:0; left:50%; width:1px; height:29px; background:#ffd78a; box-shadow:0 0 8px #ffd78a; }
+    #crosshair { position:absolute; left:50%; top:50%; width:5px; height:5px; transform:translate(-50%,-50%); border:1px solid #fff; border-radius:50%; opacity:.7; }
+    #prompt { position:absolute; left:50%; bottom:120px; transform:translateX(-50%); padding:7px 12px; border:1px solid #ffffff22; background:#071018cc; border-radius:3px; font-size:12px; opacity:0; transition:.15s; }
+    #prompt.show { opacity:1; }
+    #touch { display:none; position:absolute; inset:0; pointer-events:none; }
+    .stick { position:absolute; width:118px; height:118px; left:24px; bottom:28px; border:1px solid #ffffff30; border-radius:50%; background:#0b161d55; pointer-events:auto; }
+    .stick i { position:absolute; width:48px; height:48px; left:34px; top:34px; border-radius:50%; background:#ffffff24; border:1px solid #ffffff44; }
+    #lookPad { position:absolute; right:0; bottom:0; width:55%; height:70%; pointer-events:auto; }
+    .action { position:absolute; right:25px; bottom:35px; width:72px; height:72px; border-radius:50%; border:1px solid #ffd78aaa; background:#173b43bb; color:#fff; text-align:center; line-height:72px; font-weight:bold; pointer-events:auto; }
+    #start { position:absolute; inset:0; display:grid; place-items:center; pointer-events:auto; background:radial-gradient(circle at 50% 55%,#24444a88,#081018ef 70%); }
+    #startCard { text-align:center; max-width:520px; padding:30px; }
+    #startCard .crest { width:58px;height:58px;margin:0 auto 18px;transform:rotate(45deg);border:2px solid #e8c878; }
+    #startCard h1 { font-family:Georgia,serif; font-size:44px; letter-spacing:7px; margin:10px 0 4px; }
+    #startCard p { color:#aebdc0; letter-spacing:2px; font-size:11px; }
+    #startCard button { margin-top:24px; border:1px solid #dcbf76; background:#dcbf761c; color:#fff; padding:14px 34px; letter-spacing:3px; cursor:pointer; }
+    #toast { position:absolute; left:50%; top:110px; transform:translate(-50%,-10px); background:#10202add; border:1px solid #ffffff22; padding:9px 16px; opacity:0; transition:.25s; font-size:12px; }
+    #toast.show { opacity:1; transform:translate(-50%,0); }
+    @media(max-width:700px),(pointer:coarse) { #touch{display:block} #quest{top:80px;transform:scale(.85);transform-origin:left top} #topbar{top:10px;left:12px;right:12px}.pill{min-width:70px}.brand{display:none} #compass{top:10px;width:180px} #prompt{bottom:130px} }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <div id="topbar">
+      <div class="brand"><div class="sigil"></div><div><strong>SKYRIDGE</strong><span>FRONTIER</span></div></div>
+      <div id="stats"><div class="pill" id="health"><label>VITALITY</label><div class="bar"><i style="width:100%"></i></div></div><div class="pill" id="stamina"><label>STAMINA</label><div class="bar"><i style="width:100%"></i></div></div></div>
+    </div>
+    <div id="compass"><div class="ticks" id="compassTicks">W 315 330 N 30 45 E</div><div class="track"></div><div class="needle"></div></div>
+    <div id="quest"><small>ACTIVE CONTRACT</small><h3 id="questTitle">The Old Beacon</h3><p id="questText">Reach the northern watchtower</p></div>
+    <div id="crosshair"></div><div id="prompt">[ E ] Gather relic</div><div id="toast"></div>
+    <div id="touch"><div class="stick" id="stick"><i id="stickKnob"></i></div><div id="lookPad"></div><div class="action" id="action">ACT</div></div>
+  </div>
+  <div id="start"><div id="startCard"><div class="crest"></div><h1>SKYRIDGE</h1><p>FRONTIER · A LONE EXPLORER'S JOURNEY</p><button id="enter">ENTER THE WILD</button></div></div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,DPR;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
+const keys={},player={x:0,z:0,y:0,angle:0,stamina:100,health:100};
+let started=false,toastTimer,actionQueued=false;
+const relics=[];for(let i=0;i<18;i++){let a=i*2.399,r=80+(i%6)*38;relics.push({x:Math.cos(a)*r,z:Math.sin(a)*r,taken:false});}
+relics.push({x:0,z:-210,taken:false});
+const landmarks=[{x:-180,z:-120,name:'Ruin',type:'ruin'},{x:180,z:-210,name:'Watchtower',type:'tower'},{x:140,z:150,name:'Camp',type:'camp'},{x:-210,z:180,name:'Pines',type:'trees'},{x:0,z:-210,name:'Beacon',type:'beacon'}];
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e')actionQueued=true;if(e.key.toLowerCase()==='shift')keys.shift=true});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+canvas.addEventListener('click',()=>{if(started&&document.pointerLockElement!==canvas)canvas.requestPointerLock?.()});
+addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas)player.angle+=e.movementX*.002});
+function toast(s){let t=document.getElementById('toast');t.textContent=s;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1800)}
+document.getElementById('enter').onclick=()=>{started=true;document.getElementById('start').style.display='none';canvas.requestPointerLock?.();toast('Contract begun')};
+const stick=document.getElementById('stick'),knob=document.getElementById('stickKnob');let stickV={x:0,y:0},stickId=null;
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(e.pointerId)});stick.addEventListener('pointermove',e=>{if(e.pointerId!==stickId)return;let r=stick.getBoundingRect?.()??stick.getBoundingClientRect(),x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2),m=Math.min(38,Math.hypot(x,y)),a=Math.atan2(y,x);stickV={x:Math.cos(a)*m/38,y:Math.sin(a)*m/38};knob.style.transform=`translate(${stickV.x*34}px,${stickV.y*34}px)`});
+function releaseStick(){stickV={x:0,y:0};knob.style.transform='';stickId=null}stick.addEventListener('pointerup',releaseStick);stick.addEventListener('pointercancel',releaseStick);
+document.getElementById('action').addEventListener('pointerdown',()=>actionQueued=true);
+let lookId=null,lastLX=0,lastLY=0;const lookPad=document.getElementById('lookPad');lookPad.addEventListener('pointerdown',e=>{lookId=e.pointerId;lastLX=e.clientX;lastLY=e.clientY;lookPad.setPointerCapture(e.pointerId)});lookPad.addEventListener('pointermove',e=>{if(e.pointerId===lookId){player.angle+=(e.clientX-lastLX)*.004;lastLX=e.clientX;lastLY=e.clientY}});lookPad.addEventListener('pointerup',()=>lookId=null);
+const noise=(x,z)=>{let n=Math.sin(x*.021)*Math.cos(z*.019)+Math.sin((x+z)*.008)*.7;return n*7};
+function terrainHeight(x,z){let c=Math.sqrt(x*x+(z+210)*(z+210));let mountain=Math.max(0,1-c/260)*22;return noise(x,z)+mountain}
+function worldToScreen(x,z,y){let dx=x-player.x,dz=z-player.z,c=Math.cos(player.angle),s=Math.sin(player.angle);let rx=dx*c-dz*s,rz=dx*s+dz*c;if(rz<1)return null;let f=W*.75;let sx=W/2+rx/rz*f,sy=H*.58-(y-player.y)/rz*f+H*.05;return{x:sx,y:sy,scale:f/rz,depth:rz}}
+function poly(points,fill,stroke){ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);for(let i=1;i<points.length;i++)ctx.lineTo(points[i].x,points[i].y);ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
+function drawTree(x,z,scale=1){let p=worldToScreen(x,z,terrainHeight(x,z));if(!p||p.x<-80||p.x>W+80)return;let s=p.scale*scale;ctx.fillStyle='#392e24';ctx.fillRect(p.x-s*.025,p.y-s*.12,s*.05,s*.12);ctx.fillStyle='#1d5144';ctx.beginPath();ctx.moveTo(p.x,p.y-s*.55);ctx.lineTo(p.x-s*.17,p.y-s*.12);ctx.lineTo(p.x+s*.17,p.y-s*.12);ctx.closePath();ctx.fill();ctx.fillStyle='#2a6855';ctx.beginPath();ctx.moveTo(p.x,p.y-s*.72);ctx.lineTo(p.x-s*.14,p.y-s*.28);ctx.lineTo(p.x+s*.14,p.y-s*.28);ctx.closePath();ctx.fill()}
+function drawRuin(l){let p=worldToScreen(l.x,l.z,terrainHeight(l.x,l.z));if(!p)return;let s=p.scale*.9;ctx.fillStyle='#6a7168';ctx.fillRect(p.x-s*.28,p.y-s*.35,s*.56,s*.35);ctx.fillStyle='#8f9789';ctx.fillRect(p.x-s*.38,p.y-s*.45,s*.76,s*.10);ctx.fillStyle='#151f20';ctx.fillRect(p.x-s*.12,p.y-s*.18,s*.24,s*.18)}
+function drawTower(l){let p=worldToScreen(l.x,l.z,terrainHeight(l.x,l.z));if(!p)return;let s=p.scale*1.5;ctx.fillStyle='#566361';ctx.fillRect(p.x-s*.18,p.y-s*.8,s*.36,s*.8);ctx.fillStyle='#c8b28a';ctx.fillRect(p.x-s*.24,p.y-s*.86,s*.48,s*.09);ctx.fillStyle='#eabf67';ctx.fillRect(p.x-s*.06,p.y-s*.72,s*.12,s*.13);ctx.shadowBlur=20*p.scale/20;ctx.shadowColor='#ffcf75';ctx.fill();ctx.shadowBlur=0}
+function drawBeacon(l){let p=worldToScreen(l.x,l.z,terrainHeight(l.x,l.z));if(!p)return;let s=p.scale*2.2;ctx.fillStyle='#7b806f';ctx.fillRect(p.x-s*.12,p.y-s*.55,s*.24,s*.55);ctx.fillStyle='#b9a87a';ctx.fillRect(p.x-s*.18,p.y-s*.62,s*.36,s*.09);ctx.fillStyle='#ffd984';ctx.beginPath();ctx.arc(p.x,p.y-s*.66,s*.08,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ffd98455';ctx.beginPath();ctx.moveTo(p.x,p.y-s*.66);ctx.lineTo(p.x,p.y-s*1.4);ctx.stroke()}
+let nearestHint=null;
+function update(dt){if(!started)return;let forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)+( -stickV.y),strafe=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+stickV.x;let sprint=(keys.shift)&&player.stamina>0&&forward>0;let speed=sprint?22:12;let len=Math.hypot(forward,strafe)||1;forward/=len;strafe/=len;if(sprint)player.stamina=Math.max(0,player.stamina-dt*18);else player.stamina=Math.min(100,player.stamina+dt*10);player.x+=(Math.sin(player.angle)*forward+Math.cos(player.angle)*strafe)*speed*dt;player.z+=(-Math.cos(player.angle)*forward+Math.sin(player.angle)*strafe)*speed*dt;player.y=terrainHeight(player.x,player.z);document.querySelector('#stamina i').style.width=player.stamina+'%';let deg=((player.angle*180/Math.PI)%360+360)%360;document.getElementById('compassTicks').style.transform=`translateX(${-deg*.25}px)`;
+nearestHint=null;for(const r of relics){if(!r.taken&&Math.hypot(r.x-player.x,r.z-player.z)<10){nearestHint=r;if(actionQueued){r.taken=true;toast('Relic secured');actionQueued=false}}}if(actionQueued)actionQueued=false;
+const beacon=relics[relics.length-1];if(!beacon.taken&&Math.hypot(beacon.x-player.x,beacon.z-player.z)<12){beacon.taken=true;document.getElementById('questTitle').textContent='Beacon Restored';document.getElementById('questText').textContent='The ridge is safe again';toast('THE OLD BEACON RESTORED')}
+if(nearestHint)document.getElementById('prompt').classList.add('show');else document.getElementById('prompt').classList.remove('show')}
+function render(){ctx.clearRect(0,0,W,H);let horizon=H*.43;let sky=ctx.createLinearGradient(0,0,0,horizon);sky.addColorStop(0,'#8fb4b2');sky.addColorStop(.55,'#c2c9ac');sky.addColorStop(1,'#d9c49a');ctx.fillStyle=sky;ctx.fillRect(0,0,W,horizon);
+// sun
+ctx.fillStyle='#fff1b8';ctx.globalAlpha=.8;ctx.beginPath();ctx.arc(W*.72,horizon*.35,38,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+// distant mountains
+ctx.fillStyle='#718277';ctx.beginPath();ctx.moveTo(0,horizon);for(let i=0;i<=20;i++){let x=i/20*W;let y=horizon-30-Math.sin(i*.9+player.angle*.2)*18-Math.sin(i*.31)*28;ctx.lineTo(x,y)}ctx.lineTo(W,horizon);ctx.closePath();ctx.fill();ctx.fillStyle='#9da58e';ctx.beginPath();ctx.moveTo(0,horizon);for(let i=0;i<=16;i++){let x=i/16*W;let y=horizon-10-Math.sin(i*1.4-player.angle*.15)*12-Math.sin(i*.47)*20;ctx.lineTo(x,y)}ctx.lineTo(W,horizon);ctx.closePath();ctx.fill();
+// ground
+let g=ctx.createLinearGradient(0,horizon,0,H);g.addColorStop(0,'#9a9a72');g.addColorStop(1,'#3f674e');ctx.fillStyle=g;ctx.fillRect(0,horizon,W,H-horizon);
+// grid/terrain patches
+for(let z=-10;z<260;z+=12){let a=worldToScreen(-260,z,terrainHeight(-260,z)),b=worldToScreen(260,z,terrainHeight(260,z));if(a&&b){ctx.strokeStyle='rgba(224,211,157,.055)';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}}
+// objects sorted depth
+let objs=[];for(const t of landmarks)objs.push({z:Math.hypot(t.x-player.x,t.z-player.z),draw:()=>t.type==='ruin'?drawRuin(t):t.type==='tower'||t.type==='beacon'?t.type==='tower'?drawTower(t):drawBeacon(t):null});
+for(let i=0;i<34;i++){let a=i*.77,x=Math.sin(a)*170+(i%9)*18,z=Math.cos(a)*150+(i%7)*22;objs.push({z:Math.hypot(x-player.x,z-player.z),draw:()=>drawTree(x,z,.8+((i*7)%5)*.08)})}for(const r of relics)if(!r.taken){objs.push({z:Math.hypot(r.x-player.x,r.z-player.z),draw:()=>{let p=worldToScreen(r.x,r.z,terrainHeight(r.x,r.z));if(p){ctx.fillStyle='#7de0c2';ctx.shadowBlur=14;ctx.shadowColor='#7de0c2';ctx.beginPath();ctx.moveTo(p.x,p.y-p.scale*.12);ctx.lineTo(p.x+p.scale*.05,p.y);ctx.lineTo(p.x,p.y+p.scale*.12);ctx.lineTo(p.x-p.scale*.05,p.y);ctx.closePath();ctx.fill();ctx.shadowBlur=0}}})}
+objs.sort((a,b)=>b.z-a.z);for(const o of objs)o.draw();
+// subtle vignette
+let v=ctx.createRadialGradient(W/2,H*.52,Math.min(W,H)*.25,W/2,H*.52,Math.max(W,H)*.75);v.addColorStop(.65,'transparent');v.addColorStop(1,'#08121a88');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
+}
+let last=performance.now();function loop(now){let dt=Math.min(.033,(now-last)/1000);last=now;update(dt);render();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+</script>
+</body>
+</html>
